@@ -4,7 +4,11 @@
 
 #include "video_core/shader/generator/glsl_fs_shader_gen.h"
 
+#include <string_view>
+
 namespace Pica::Shader::Generator::GLSL {
+
+using namespace std::string_view_literals;
 
 using ProcTexClamp = TexturingRegs::ProcTexClamp;
 using ProcTexShift = TexturingRegs::ProcTexShift;
@@ -42,7 +46,7 @@ static std::string LutScale(u32 lut) {
 }
 
 // High precision may or may not be supported in GLES3. If it isn't, use medium precision instead.
-static constexpr char fragment_shader_precision_OES[] = R"(
+static constexpr std::string_view fragment_shader_precision_OES = R"(
 #if GL_ES
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp int;
@@ -56,7 +60,7 @@ precision mediump samplerBuffer;
 precision mediump uimage2D;
 #endif // GL_FRAGMENT_PRECISION_HIGH
 #endif
-)";
+)"sv;
 
 constexpr static std::string_view FSUniformBlockDef = R"(
 #define NUM_TEV_STAGES 6
@@ -107,7 +111,7 @@ layout (binding = 2, std140) uniform fs_data {
     vec4 lighting_lut_scale[2];
     vec4 tev_scale[3];
 };
-)";
+)"sv;
 
 FragmentModule::FragmentModule(const FSConfig& config_, const UserConfig& user_,
                                const Profile& profile_)
@@ -140,11 +144,11 @@ void main() {
 vec4 rounded_primary_color = byteround(primary_color);
 vec4 primary_fragment_color = vec4(0.0);
 vec4 secondary_fragment_color = vec4(0.0);
-)";
+)"sv;
 
     // Do not do any sort of processing if it's obvious we're not going to pass the alpha test
     if (config.framebuffer.alpha_test_func == FramebufferRegs::CompareFunc::Never) {
-        out += "discard; }";
+        out += "discard; }"sv;
         return out;
     }
 
@@ -157,15 +161,15 @@ vec4 secondary_fragment_color = vec4(0.0);
 
     out += "vec4 combiner_buffer = vec4(0.0);\n"
            "vec4 next_combiner_buffer = tev_combiner_buffer_color;\n"
-           "vec4 combiner_output = vec4(0.0);\n";
+           "vec4 combiner_output = vec4(0.0);\n"sv;
 
     out += "vec3 color_results_1 = vec3(0.0);\n"
            "vec3 color_results_2 = vec3(0.0);\n"
-           "vec3 color_results_3 = vec3(0.0);\n";
+           "vec3 color_results_3 = vec3(0.0);\n"sv;
 
     out += "float alpha_results_1 = 0.0;\n"
            "float alpha_results_2 = 0.0;\n"
-           "float alpha_results_3 = 0.0;\n";
+           "float alpha_results_3 = 0.0;\n"sv;
 
     // Write shader source to emulate PICA TEV stages
     for (u32 index = 0; index < config.texture.tev_stages.size(); index++) {
@@ -191,12 +195,12 @@ vec4 secondary_fragment_color = vec4(0.0);
     if (config.framebuffer.shadow_rendering) {
         WriteShadow();
     } else {
-        out += "gl_FragDepth = depth;\n";
+        out += "gl_FragDepth = depth;\n"sv;
         // Round the final fragment color to maintain the PICA's 8 bits of precision
-        out += "combiner_output = byteround(combiner_output);\n";
+        out += "combiner_output = byteround(combiner_output);\n"sv;
         WriteBlending();
         WriteColorTruncation();
-        out += "color = combiner_output;\n";
+        out += "color = combiner_output;\n"sv;
     }
 
     WriteLogicOp();
@@ -214,13 +218,13 @@ void FragmentModule::WriteDepth() {
     // un-negate the value to range [-1, 0]. Once we have z_over_w, we can do our own transformation
     // according to PICA specification.
     if (profile.has_minus_one_to_one_range) {
-        out += "float z_over_w = -2.0 * gl_FragCoord.z + 1.0;\n";
+        out += "float z_over_w = -2.0 * gl_FragCoord.z + 1.0;\n"sv;
     } else {
-        out += "float z_over_w = -gl_FragCoord.z;\n";
+        out += "float z_over_w = -gl_FragCoord.z;\n"sv;
     }
-    out += "float depth = z_over_w * depth_scale + depth_offset;\n";
+    out += "float depth = z_over_w * depth_scale + depth_offset;\n"sv;
     if (config.framebuffer.depthmap_enable == RasterizerRegs::DepthBuffering::WBuffering) {
-        out += "depth /= gl_FragCoord.w;\n";
+        out += "depth /= gl_FragCoord.w;\n"sv;
     }
 }
 
@@ -230,7 +234,7 @@ void FragmentModule::WriteScissor() {
         return;
     }
 
-    out += "if (";
+    out += "if ("sv;
     // Negate the condition if we have to keep only the pixels outside the scissor box
     if (scissor_mode == RasterizerRegs::ScissorMode::Include) {
         out += '!';
@@ -238,7 +242,7 @@ void FragmentModule::WriteScissor() {
     out += "(gl_FragCoord.x >= float(scissor_x1) && "
            "gl_FragCoord.y >= float(scissor_y1) && "
            "gl_FragCoord.x < float(scissor_x2) && "
-           "gl_FragCoord.y < float(scissor_y2))) discard;\n";
+           "gl_FragCoord.y < float(scissor_y2))) discard;\n"sv;
 }
 
 std::string FragmentModule::GetSource(Pica::TexturingRegs::TevStageConfig::Source source,
@@ -312,7 +316,7 @@ void FragmentModule::AppendColorModifier(
         out += fmt::format("vec3(1.0) - {}.bbb", color_source);
         break;
     default:
-        out += "vec3(0.0)";
+        out += "vec3(0.0)"sv;
         LOG_CRITICAL(Render, "Unknown color modifier op {}", modifier);
         break;
     }
@@ -353,66 +357,66 @@ void FragmentModule::AppendAlphaModifier(
         out += fmt::format("1.0 - {}.b", alpha_source);
         break;
     default:
-        out += "0.0";
+        out += "0.0"sv;
         LOG_CRITICAL(Render, "Unknown alpha modifier op {}", modifier);
         break;
     }
 }
 
 void FragmentModule::AppendColorCombiner(Pica::TexturingRegs::TevStageConfig::Operation operation) {
-    const auto get_combiner = [operation] {
+    const auto get_combiner = [operation] -> std::string_view {
         using Operation = Pica::TexturingRegs::TevStageConfig::Operation;
         switch (operation) {
         case Operation::Replace:
-            return "color_results_1";
+            return "color_results_1"sv;
         case Operation::Modulate:
-            return "color_results_1 * color_results_2";
+            return "color_results_1 * color_results_2"sv;
         case Operation::Add:
-            return "color_results_1 + color_results_2";
+            return "color_results_1 + color_results_2"sv;
         case Operation::AddSigned:
-            return "color_results_1 + color_results_2 - vec3(0.5)";
+            return "color_results_1 + color_results_2 - vec3(0.5)"sv;
         case Operation::Lerp:
-            return "mix(color_results_2, color_results_1, color_results_3)";
+            return "mix(color_results_2, color_results_1, color_results_3)"sv;
         case Operation::Subtract:
-            return "color_results_1 - color_results_2";
+            return "color_results_1 - color_results_2"sv;
         case Operation::MultiplyThenAdd:
-            return "fma(color_results_1, color_results_2, color_results_3)";
+            return "fma(color_results_1, color_results_2, color_results_3)"sv;
         case Operation::AddThenMultiply:
-            return "min(color_results_1 + color_results_2, vec3(1.0)) * color_results_3";
+            return "min(color_results_1 + color_results_2, vec3(1.0)) * color_results_3"sv;
         case Operation::Dot3_RGB:
         case Operation::Dot3_RGBA:
-            return "vec3(dot(color_results_1 - vec3(0.5), color_results_2 - vec3(0.5)) * 4.0)";
+            return "vec3(dot(color_results_1 - vec3(0.5), color_results_2 - vec3(0.5)) * 4.0)"sv;
         default:
             LOG_CRITICAL(Render, "Unknown color combiner operation: {}", operation);
-            return "vec3(0.0)";
+            return "vec3(0.0)"sv;
         }
     };
     out += fmt::format("clamp({}, vec3(0.0), vec3(1.0))", get_combiner());
 }
 
 void FragmentModule::AppendAlphaCombiner(Pica::TexturingRegs::TevStageConfig::Operation operation) {
-    const auto get_combiner = [operation] {
+    const auto get_combiner = [operation] -> std::string_view {
         using Operation = Pica::TexturingRegs::TevStageConfig::Operation;
         switch (operation) {
         case Operation::Replace:
-            return "alpha_results_1";
+            return "alpha_results_1"sv;
         case Operation::Modulate:
-            return "alpha_results_1 * alpha_results_2";
+            return "alpha_results_1 * alpha_results_2"sv;
         case Operation::Add:
-            return "alpha_results_1 + alpha_results_2";
+            return "alpha_results_1 + alpha_results_2"sv;
         case Operation::AddSigned:
-            return "alpha_results_1 + alpha_results_2 - 0.5";
+            return "alpha_results_1 + alpha_results_2 - 0.5"sv;
         case Operation::Lerp:
-            return "mix(alpha_results_2, alpha_results_1, alpha_results_3)";
+            return "mix(alpha_results_2, alpha_results_1, alpha_results_3)"sv;
         case Operation::Subtract:
-            return "alpha_results_1 - alpha_results_2";
+            return "alpha_results_1 - alpha_results_2"sv;
         case Operation::MultiplyThenAdd:
-            return "fma(alpha_results_1, alpha_results_2, alpha_results_3)";
+            return "fma(alpha_results_1, alpha_results_2, alpha_results_3)"sv;
         case Operation::AddThenMultiply:
-            return "min(alpha_results_1 + alpha_results_2, 1.0) * alpha_results_3";
+            return "min(alpha_results_1 + alpha_results_2, 1.0) * alpha_results_3"sv;
         default:
             LOG_CRITICAL(Render, "Unknown alpha combiner operation: {}", operation);
-            return "0.0";
+            return "0.0"sv;
         }
     };
     out += fmt::format("clamp({}, 0.0, 1.0)", get_combiner());
@@ -432,9 +436,12 @@ void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) 
         case CompareFunc::LessThanOrEqual:
         case CompareFunc::GreaterThan:
         case CompareFunc::GreaterThanOrEqual: {
-            static constexpr std::array op{"!=", "==", ">=", ">", "<=", "<"};
+            static constexpr std::array op{
+                "!=", "==", ">=", ">", "<=", "<",
+            };
             const auto index = static_cast<u32>(func) - static_cast<u32>(CompareFunc::Equal);
-            return fmt::format("int(combiner_output.a * 255.0) {} alphatest_ref", op[index]);
+            return fmt::format("int(combiner_output.a * 255.0) {} alphatest_ref",
+                               std::string_view(op[index], 2));
         }
         default:
             LOG_CRITICAL(Render, "Unknown alpha test condition {}", func);
@@ -448,35 +455,35 @@ void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) 
 void FragmentModule::WriteTevStage(u32 index) {
     const TexturingRegs::TevStageConfig stage = config.texture.tev_stages[index];
     if (!IsPassThroughTevStage(stage)) {
-        out += "color_results_1 = ";
+        out += "color_results_1 = "sv;
         AppendColorModifier(stage.color_modifier1, stage.color_source1, index);
-        out += ";\ncolor_results_2 = ";
+        out += ";\ncolor_results_2 = "sv;
         AppendColorModifier(stage.color_modifier2, stage.color_source2, index);
-        out += ";\ncolor_results_3 = ";
+        out += ";\ncolor_results_3 = "sv;
         AppendColorModifier(stage.color_modifier3, stage.color_source3, index);
 
         // Round the output of each TEV stage to maintain the PICA's 8 bits of precision
         out += fmt::format(";\nvec3 color_output_{} = byteround(", index);
         AppendColorCombiner(stage.color_op);
-        out += ");\n";
+        out += ");\n"sv;
 
         if (stage.color_op == Pica::TexturingRegs::TevStageConfig::Operation::Dot3_RGBA) {
             // result of Dot3_RGBA operation is also placed to the alpha component
             out += fmt::format("float alpha_output_{0} = color_output_{0}[0];\n", index);
         } else {
-            out += "alpha_results_1 = ";
+            out += "alpha_results_1 = "sv;
             AppendAlphaModifier(stage.alpha_modifier1, stage.alpha_source1, index);
-            out += ";\nalpha_results_2 = ";
+            out += ";\nalpha_results_2 = "sv;
             AppendAlphaModifier(stage.alpha_modifier2, stage.alpha_source2, index);
-            out += ";\nalpha_results_3 = ";
+            out += ";\nalpha_results_3 = "sv;
             AppendAlphaModifier(stage.alpha_modifier3, stage.alpha_source3, index);
 
             out += fmt::format(";\nfloat alpha_output_{} = byteround(", index);
             AppendAlphaCombiner(stage.alpha_op);
-            out += ");\n";
+            out += ");\n"sv;
         }
 
-        const char* const scale_components = index % 2 == 0 ? "xy" : "zw";
+        const std::string_view const scale_components = index % 2 == 0 ? "xy"sv : "zw"sv;
         out += fmt::format("combiner_output = vec4("
                            "clamp(color_output_{} * tev_scale[{}].{}, vec3(0.0), vec3(1.0)), "
                            "clamp(alpha_output_{} * tev_scale[{}].{}, 0.0, 1.0));\n",
@@ -484,12 +491,12 @@ void FragmentModule::WriteTevStage(u32 index) {
                            scale_components[1]);
     }
 
-    out += "combiner_buffer = next_combiner_buffer;\n";
+    out += "combiner_buffer = next_combiner_buffer;\n"sv;
     if (config.TevStageUpdatesCombinerBufferColor(index)) {
-        out += "next_combiner_buffer.rgb = combiner_output.rgb;\n";
+        out += "next_combiner_buffer.rgb = combiner_output.rgb;\n"sv;
     }
     if (config.TevStageUpdatesCombinerBufferAlpha(index)) {
-        out += "next_combiner_buffer.a = combiner_output.a;\n";
+        out += "next_combiner_buffer.a = combiner_output.a;\n"sv;
     }
 }
 
@@ -512,7 +519,7 @@ void FragmentModule::WriteLighting() {
            "float clamp_highlights = 1.0;\n"
            "float geo_factor = 1.0;\n"
            "float spot_atten = 1.0;\n"
-           "float dist_atten = 1.0;\n";
+           "float dist_atten = 1.0;\n"sv;
 
     // Compute fragment normals and tangents
     const auto perturbation = [&] {
@@ -522,7 +529,7 @@ void FragmentModule::WriteLighting() {
     if (user.use_custom_normal) {
         const auto texel = fmt::format("2.0 * (texture(tex_normal, texcoord0)).rgb - 1.0");
         out += fmt::format("vec3 surface_normal = {};\n", texel);
-        out += "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n";
+        out += "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n"sv;
     } else {
         switch (lighting.bump_mode) {
         case LightingRegs::LightingBumpMode::NormalMap: {
@@ -533,12 +540,12 @@ void FragmentModule::WriteLighting() {
             // precision result
             if (lighting.bump_renorm) {
                 constexpr std::string_view val = "(1.0 - (surface_normal.x*surface_normal.x + "
-                                                 "surface_normal.y*surface_normal.y))";
+                                                 "surface_normal.y*surface_normal.y))"sv;
                 out += fmt::format("surface_normal.z = sqrt(max({}, 0.0));\n", val);
             }
 
             // The tangent vector is not perturbed by the normal map and is just a unit vector.
-            out += "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n";
+            out += "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n"sv;
             break;
         }
         case LightingRegs::LightingBumpMode::TangentMap: {
@@ -549,13 +556,13 @@ void FragmentModule::WriteLighting() {
             // recomputing here even if 'renorm' is enabled.
 
             // The normal vector is not perturbed by the tangent map and is just a unit vector.
-            out += "vec3 surface_normal = vec3(0.0, 0.0, 1.0);\n";
+            out += "vec3 surface_normal = vec3(0.0, 0.0, 1.0);\n"sv;
             break;
         }
         default:
             // No bump mapping - surface local normal and tangent are just unit vectors
             out += "vec3 surface_normal = vec3(0.0, 0.0, 1.0);\n"
-                   "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n";
+                   "vec3 surface_tangent = vec3(1.0, 0.0, 0.0);\n"sv;
         }
     }
 
@@ -567,14 +574,14 @@ void FragmentModule::WriteLighting() {
                "vec4 normquat_2 = mix(normquats[2], -normquats[2], "
                "bvec4(AreQuaternionsOpposite(normquats[0], normquats[2])));\n"
                "vec4 normquat = gl_BaryCoord.x * normquat_0 + gl_BaryCoord.y * normquat_1 + "
-               "gl_BaryCoord.z * normquat_2;\n";
+               "gl_BaryCoord.z * normquat_2;\n"sv;
     }
 
     // Rotate the surface-local normal by the interpolated normal quaternion to convert it to
     // eyespace.
     out += "vec4 normalized_normquat = normalize(normquat);\n"
            "vec3 normal = quaternion_rotate(normalized_normquat, surface_normal);\n"
-           "vec3 tangent = quaternion_rotate(normalized_normquat, surface_tangent);\n";
+           "vec3 tangent = quaternion_rotate(normalized_normquat, surface_tangent);\n"sv;
 
     if (lighting.enable_shadow) {
         std::string shadow_texture =
@@ -585,7 +592,7 @@ void FragmentModule::WriteLighting() {
             out += fmt::format("vec4 shadow = {};\n", shadow_texture);
         }
     } else {
-        out += "vec4 shadow = vec4(1.0);\n";
+        out += "vec4 shadow = vec4(1.0);\n"sv;
     }
 
     // Samples the specified lookup table for specular lighting
@@ -594,19 +601,19 @@ void FragmentModule::WriteLighting() {
         std::string index;
         switch (input) {
         case LightingRegs::LightingLutInput::NH:
-            index = "dot(normal, normalize(half_vector))";
+            index = "dot(normal, normalize(half_vector))"sv;
             break;
         case LightingRegs::LightingLutInput::VH:
-            index = "dot(normalize(view), normalize(half_vector))";
+            index = "dot(normalize(view), normalize(half_vector))"sv;
             break;
         case LightingRegs::LightingLutInput::NV:
-            index = "dot(normal, normalize(view))";
+            index = "dot(normal, normalize(view))"sv;
             break;
         case LightingRegs::LightingLutInput::LN:
-            index = "dot(light_vector, normal)";
+            index = "dot(light_vector, normal)"sv;
             break;
         case LightingRegs::LightingLutInput::SP:
-            index = "dot(light_vector, spot_dir)";
+            index = "dot(light_vector, spot_dir)"sv;
             break;
         case LightingRegs::LightingLutInput::CP:
             // CP input is only available with configuration 7
@@ -615,18 +622,18 @@ void FragmentModule::WriteLighting() {
                 // normal of the tangent plane anymore, the half angle vector is still projected
                 // using the modified normal vector.
                 constexpr std::string_view half_angle_proj =
-                    "normalize(half_vector) - normal * dot(normal, normalize(half_vector))";
+                    "normalize(half_vector) - normal * dot(normal, normalize(half_vector))"sv;
                 // Note: the half angle vector projection is confirmed not normalized before the dot
                 // product. The result is in fact not cos(phi) as the name suggested.
                 index = fmt::format("dot({}, tangent)", half_angle_proj);
             } else {
-                index = "0.0";
+                index = "0.0"sv;
             }
             break;
         default:
             LOG_CRITICAL(HW_GPU, "Unknown lighting LUT input {}", static_cast<int>(input));
             UNIMPLEMENTED();
-            index = "0.0";
+            index = "0.0"sv;
             break;
         }
 
@@ -659,22 +666,22 @@ void FragmentModule::WriteLighting() {
         out += fmt::format("light_vector = normalize(light_vector);\n", light_src);
 
         out += fmt::format("spot_dir = {}.spot_direction;\n", light_src);
-        out += "half_vector = normalize(view) + light_vector;\n";
+        out += "half_vector = normalize(view) + light_vector;\n"sv;
 
         // Compute dot product of light_vector and normal, adjust if lighting is one-sided or
         // two-sided
-        out += "dot_product = ";
-        out += light_config.two_sided_diffuse ? "abs(dot(light_vector, normal));\n"
-                                              : "max(dot(light_vector, normal), 0.0);\n";
+        out += "dot_product = "sv;
+        out += light_config.two_sided_diffuse ? "abs(dot(light_vector, normal));\n"sv
+                                              : "max(dot(light_vector, normal), 0.0);\n"sv;
 
         // If enabled, clamp specular component if lighting result is zero
         if (lighting.clamp_highlights) {
-            out += "clamp_highlights = sign(dot_product);\n";
+            out += "clamp_highlights = sign(dot_product);\n"sv;
         }
 
         // If enabled, compute spot light attenuation value.
         // Use an if block instead of ?: so disabled lights skip the LUT lookup.
-        std::string spot_atten = "1.0";
+        std::string spot_atten("1.0"sv);
         if (lighting.spot_atten) {
             const std::string value =
                 get_lut_value(LightingRegs::SpotlightAttenuationSampler(light_config.num),
@@ -684,28 +691,28 @@ void FragmentModule::WriteLighting() {
                                "spot_atten = {} * {};\n"
                                "}}\n",
                                light_src, LutScale(2), value);
-            spot_atten = "spot_atten";
+            spot_atten = "spot_atten"sv;
         }
 
         // If enabled, compute distance attenuation value
-        std::string dist_atten = "1.0";
+        std::string dist_atten("1.0"sv);
         if (light_config.dist_atten_enable) {
             const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
                                                   "+ {}.dist_atten_bias, 0.0, 1.0)",
                                                   light_src, light_src);
             const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
             out += fmt::format("dist_atten = LookupLightingLUTUnsigned({}, {});\n", sampler, index);
-            dist_atten = "dist_atten";
+            dist_atten = "dist_atten"sv;
         }
 
         if (light_config.geometric_factor_0 || light_config.geometric_factor_1) {
             out += "geo_factor = dot(half_vector, half_vector);\n"
                    "geo_factor = geo_factor == 0.0 ? 0.0 : min("
-                   "dot_product / geo_factor, 1.0);\n";
+                   "dot_product / geo_factor, 1.0);\n"sv;
         }
 
         // Specular 0 component
-        std::string d0_lut_value = "1.0";
+        std::string d0_lut_value("1.0"sv);
         if (lighting.lut_d0.enable &&
             LightingRegs::IsLightingSamplerSupported(
                 lighting.config, LightingRegs::LightingSampler::Distribution0)) {
@@ -730,7 +737,7 @@ void FragmentModule::WriteLighting() {
             value = fmt::format("({} * {})", LutScale(4), value);
             out += fmt::format("refl_value.r = {};\n", value);
         } else {
-            out += "refl_value.r = 1.0;\n";
+            out += "refl_value.r = 1.0;\n"sv;
         }
 
         // If enabled, lookup ReflectGreen value, otherwise, ReflectRed value is used
@@ -743,7 +750,7 @@ void FragmentModule::WriteLighting() {
             value = fmt::format("({} * {})", LutScale(5), value);
             out += fmt::format("refl_value.g = {};\n", value);
         } else {
-            out += "refl_value.g = refl_value.r;\n";
+            out += "refl_value.g = refl_value.r;\n"sv;
         }
 
         // If enabled, lookup ReflectBlue value, otherwise, ReflectRed value is used
@@ -756,11 +763,11 @@ void FragmentModule::WriteLighting() {
             value = fmt::format("({} * {})", LutScale(6), value);
             out += fmt::format("refl_value.b = {};\n", value);
         } else {
-            out += "refl_value.b = refl_value.r;\n";
+            out += "refl_value.b = refl_value.r;\n"sv;
         }
 
         // Specular 1 component
-        std::string d1_lut_value = "1.0";
+        std::string d1_lut_value("1.0"sv);
         if (lighting.lut_d1.enable &&
             LightingRegs::IsLightingSamplerSupported(
                 lighting.config, LightingRegs::LightingSampler::Distribution1)) {
@@ -801,8 +808,9 @@ void FragmentModule::WriteLighting() {
         const bool shadow_primary_enable = lighting.shadow_primary && light_config.shadow_enable;
         const bool shadow_secondary_enable =
             lighting.shadow_secondary && light_config.shadow_enable;
-        const auto shadow_primary = shadow_primary_enable ? " * shadow.rgb" : "";
-        const auto shadow_secondary = shadow_secondary_enable ? " * shadow.rgb" : "";
+        const std::string_view shadow_primary = shadow_primary_enable ? " * shadow.rgb"sv : ""sv;
+        const std::string_view shadow_secondary =
+            shadow_secondary_enable ? " * shadow.rgb"sv : ""sv;
 
         // Compute primary fragment color (diffuse lighting) function
         out += fmt::format(
@@ -817,25 +825,25 @@ void FragmentModule::WriteLighting() {
     // Apply shadow attenuation to alpha components if enabled
     if (lighting.shadow_alpha) {
         if (lighting.enable_primary_alpha) {
-            out += "diffuse_sum.a *= shadow.a;\n";
+            out += "diffuse_sum.a *= shadow.a;\n"sv;
         }
         if (lighting.enable_secondary_alpha) {
-            out += "specular_sum.a *= shadow.a;\n";
+            out += "specular_sum.a *= shadow.a;\n"sv;
         }
     }
 
     // Sum final lighting result
     out += "diffuse_sum.rgb += lighting_global_ambient;\n"
            "primary_fragment_color = clamp(diffuse_sum, vec4(0.0), vec4(1.0));\n"
-           "secondary_fragment_color = clamp(specular_sum, vec4(0.0), vec4(1.0));\n";
+           "secondary_fragment_color = clamp(specular_sum, vec4(0.0), vec4(1.0));\n"sv;
 }
 
 void FragmentModule::WriteFog() {
     // Get index into fog LUT
     if (config.texture.fog_flip) {
-        out += "float fog_index = (1.0 - float(depth)) * 128.0;\n";
+        out += "float fog_index = (1.0 - float(depth)) * 128.0;\n"sv;
     } else {
-        out += "float fog_index = depth * 128.0;\n";
+        out += "float fog_index = depth * 128.0;\n"sv;
     }
 
     // Generate clamped fog factor from LUT for given fog index
@@ -844,10 +852,10 @@ void FragmentModule::WriteFog() {
            "vec2 fog_lut_entry = texelFetch(texture_buffer_lut_lf, int(fog_i) + "
            "fog_lut_offset).rg;\n"
            "float fog_factor = fog_lut_entry.r + fog_lut_entry.g * fog_f;\n"
-           "fog_factor = clamp(fog_factor, 0.0, 1.0);\n";
+           "fog_factor = clamp(fog_factor, 0.0, 1.0);\n"sv;
 
     // Blend the fog
-    out += "combiner_output.rgb = mix(fog_color.rgb, combiner_output.rgb, fog_factor);\n";
+    out += "combiner_output.rgb = mix(fog_color.rgb, combiner_output.rgb, fog_factor);\n"sv;
 }
 
 void FragmentModule::WriteGas() {
@@ -856,7 +864,7 @@ void FragmentModule::WriteGas() {
     // Replace the output color with a transparent pixel,
     // (just discarding the pixel causes graphical issues
     // in some MH games).
-    out += "color = vec4(0.0); }";
+    out += "color = vec4(0.0); }"sv;
 }
 
 void FragmentModule::WriteShadow() {
@@ -864,7 +872,7 @@ void FragmentModule::WriteShadow() {
 uint d = uint(clamp(depth, 0.0, 1.0) * float(0xFFFFFF));
 uint s = uint(combiner_output.g * float(0xFF));
 ivec2 image_coord = ivec2(gl_FragCoord.xy);
-)";
+)"sv;
 
     if (use_fragment_shader_interlock) {
         out += R"(
@@ -873,7 +881,7 @@ uint old_shadow = imageLoad(shadow_buffer, image_coord).x;
 uint new_shadow = UpdateShadow(old_shadow, d, s);
 imageStore(shadow_buffer, image_coord, uvec4(new_shadow));
 endInvocationInterlock();
-)";
+)"sv;
     } else {
         out += R"(
 uint old = imageLoad(shadow_buffer, image_coord).x;
@@ -883,7 +891,7 @@ do {
     old2 = old;
     new1 = UpdateShadow(old, d, s);
 } while ((old = imageAtomicCompSwap(shadow_buffer, image_coord, old, new1)) != old2);
-)";
+)"sv;
     }
 }
 
@@ -891,16 +899,16 @@ void FragmentModule::WriteLogicOp() {
     const auto logic_op = config.framebuffer.logic_op.Value();
     switch (logic_op) {
     case FramebufferRegs::LogicOp::Clear:
-        out += "color = vec4(0);\n";
+        out += "color = vec4(0);\n"sv;
         break;
     case FramebufferRegs::LogicOp::Set:
-        out += "color = vec4(1);\n";
+        out += "color = vec4(1);\n"sv;
         break;
     case FramebufferRegs::LogicOp::Copy:
         // Take the color output as-is
         break;
     case FramebufferRegs::LogicOp::CopyInverted:
-        out += "color = ~color;\n";
+        out += "color = ~color;\n"sv;
         break;
     case FramebufferRegs::LogicOp::NoOp:
         // We need to discard the color, but not necessarily the depth. This is not possible
@@ -941,47 +949,47 @@ void FragmentModule::WriteBlending() {
     }
 
     using BlendFactor = Pica::FramebufferRegs::BlendFactor;
-    out += "vec4 source_color = combiner_output;\n";
-    out += "vec4 dest_color = destFactor;\n";
-    const auto get_factor = [&](BlendFactor factor) -> std::string {
+    out += "vec4 source_color = combiner_output;\n"sv;
+    out += "vec4 dest_color = destFactor;\n"sv;
+    const auto get_factor = [&](BlendFactor factor) -> std::string_view {
         switch (factor) {
         case BlendFactor::Zero:
-            return "vec4(0.f)";
+            return "vec4(0.f)"sv;
         case BlendFactor::One:
-            return "vec4(1.f)";
+            return "vec4(1.f)"sv;
         case BlendFactor::SourceColor:
-            return "source_color";
+            return "source_color"sv;
         case BlendFactor::OneMinusSourceColor:
-            return "vec4(1.f) - source_color";
+            return "vec4(1.f) - source_color"sv;
         case BlendFactor::DestColor:
-            return "dest_color";
+            return "dest_color"sv;
         case BlendFactor::OneMinusDestColor:
-            return "vec4(1.f) - dest_color";
+            return "vec4(1.f) - dest_color"sv;
         case BlendFactor::SourceAlpha:
-            return "source_color.aaaa";
+            return "source_color.aaaa"sv;
         case BlendFactor::OneMinusSourceAlpha:
-            return "vec4(1.f) - source_color.aaaa";
+            return "vec4(1.f) - source_color.aaaa"sv;
         case BlendFactor::DestAlpha:
-            return "dest_color.aaaa";
+            return "dest_color.aaaa"sv;
         case BlendFactor::OneMinusDestAlpha:
-            return "vec4(1.f) - dest_color.aaaa";
+            return "vec4(1.f) - dest_color.aaaa"sv;
         case BlendFactor::ConstantColor:
-            return "blend_color";
+            return "blend_color"sv;
         case BlendFactor::OneMinusConstantColor:
-            return "vec4(1.f) - blend_color";
+            return "vec4(1.f) - blend_color"sv;
         case BlendFactor::ConstantAlpha:
-            return "blend_color.aaaa";
+            return "blend_color.aaaa"sv;
         case BlendFactor::OneMinusConstantAlpha:
-            return "vec4(1.f) - blend_color.aaaa";
+            return "vec4(1.f) - blend_color.aaaa"sv;
         default:
             LOG_CRITICAL(Render_OpenGL, "Unknown blend factor {}", factor);
-            return "vec4(1.f)";
+            return "vec4(1.f)"sv;
         }
     };
 
     // At this point, the blend equation can only be min or max.
     const auto get_func = [](Pica::FramebufferRegs::BlendEquation eq) {
-        return eq == Pica::FramebufferRegs::BlendEquation::Min ? "min" : "max";
+        return eq == Pica::FramebufferRegs::BlendEquation::Min ? "min"sv : "max"sv;
     };
 
     if (requires_rgb_minmax_emulation) {
@@ -1002,10 +1010,11 @@ void FragmentModule::WriteBlending() {
 
 void FragmentModule::AppendProcTexShiftOffset(std::string_view v, ProcTexShift mode,
                                               ProcTexClamp clamp_mode) {
-    const auto offset = (clamp_mode == ProcTexClamp::MirroredRepeat) ? "1.0" : "0.5";
+    const std::string_view offset =
+        (clamp_mode == ProcTexClamp::MirroredRepeat) ? "1.0"sv : "0.5"sv;
     switch (mode) {
     case ProcTexShift::None:
-        out += "0.0";
+        out += "0.0"sv;
         break;
     case ProcTexShift::Odd:
         out += fmt::format("{} * float((int({}) / 2) % 2)", offset, v);
@@ -1015,7 +1024,7 @@ void FragmentModule::AppendProcTexShiftOffset(std::string_view v, ProcTexShift m
         break;
     default:
         LOG_CRITICAL(HW_GPU, "Unknown shift mode {}", mode);
-        out += "0.0";
+        out += "0.0"sv;
         break;
     }
 }
@@ -1045,31 +1054,31 @@ void FragmentModule::AppendProcTexClamp(std::string_view var, ProcTexClamp mode)
 }
 
 void FragmentModule::AppendProcTexCombineAndMap(ProcTexCombiner combiner, std::string_view offset) {
-    const auto combined = [combiner] {
+    const auto combined = [combiner] -> std::string_view {
         switch (combiner) {
         case ProcTexCombiner::U:
-            return "u";
+            return "u"sv;
         case ProcTexCombiner::U2:
-            return "(u * u)";
+            return "(u * u)"sv;
         case TexturingRegs::ProcTexCombiner::V:
-            return "v";
+            return "v"sv;
         case TexturingRegs::ProcTexCombiner::V2:
-            return "(v * v)";
+            return "(v * v)"sv;
         case TexturingRegs::ProcTexCombiner::Add:
-            return "((u + v) * 0.5)";
+            return "((u + v) * 0.5)"sv;
         case TexturingRegs::ProcTexCombiner::Add2:
-            return "((u * u + v * v) * 0.5)";
+            return "((u * u + v * v) * 0.5)"sv;
         case TexturingRegs::ProcTexCombiner::SqrtAdd2:
-            return "min(sqrt(u * u + v * v), 1.0)";
+            return "min(sqrt(u * u + v * v), 1.0)"sv;
         case TexturingRegs::ProcTexCombiner::Min:
-            return "min(u, v)";
+            return "min(u, v)"sv;
         case TexturingRegs::ProcTexCombiner::Max:
-            return "max(u, v)";
+            return "max(u, v)"sv;
         case TexturingRegs::ProcTexCombiner::RMax:
-            return "min(((u + v) * 0.5 + sqrt(u * u + v * v)) * 0.5, 1.0)";
+            return "min(((u + v) * 0.5 + sqrt(u * u + v * v)) * 0.5, 1.0)"sv;
         default:
             LOG_CRITICAL(HW_GPU, "Unknown combiner {}", combiner);
-            return "0.0";
+            return "0.0"sv;
         }
     }();
     out += fmt::format("ProcTexLookupLUT({}, {})", offset, combined);
@@ -1093,7 +1102,7 @@ float ProcTexLookupLUT(int offset, float coord) {
     vec2 entry = texelFetch(texture_buffer_lut_rg, int(index_i) + offset).rg;
     return clamp(entry.r + entry.g * index_f, 0.0, 1.0);
 }
-    )";
+    )"sv;
 
     // Noise utility
     if (config.proctex.noise_enable) {
@@ -1132,138 +1141,138 @@ float ProcTexNoiseCoef(vec2 x) {
     float x1 = mix(g2, g3, x_noise);
     return mix(x0, x1, y_noise);
 }
-        )";
+        )"sv;
     }
 
-    out += "vec4 SampleProcTexColor(float lut_coord, int level) {\n";
+    out += "vec4 SampleProcTexColor(float lut_coord, int level) {\n"sv;
     out += fmt::format("int lut_width = {} >> level;\n", config.proctex.lut_width);
     // Offsets for level 4-7 seem to be hardcoded
     out += fmt::format("int lut_offsets[8] = int[]({}, {}, {}, {}, 0xF0, 0xF8, 0xFC, 0xFE);\n",
                        config.proctex.lut_offset0, config.proctex.lut_offset1,
                        config.proctex.lut_offset2, config.proctex.lut_offset3);
-    out += "int lut_offset = lut_offsets[level];\n";
+    out += "int lut_offset = lut_offsets[level];\n"sv;
     // For the color lut, coord=0.0 is lut[offset] and coord=1.0 is lut[offset+width-1]
-    out += "lut_coord *= float(lut_width - 1);\n";
+    out += "lut_coord *= float(lut_width - 1);\n"sv;
 
     switch (config.proctex.lut_filter) {
     case ProcTexFilter::Linear:
     case ProcTexFilter::LinearMipmapLinear:
     case ProcTexFilter::LinearMipmapNearest:
-        out += "int lut_index_i = int(lut_coord) + lut_offset;\n";
-        out += "float lut_index_f = fract(lut_coord);\n";
+        out += "int lut_index_i = int(lut_coord) + lut_offset;\n"sv;
+        out += "float lut_index_f = fract(lut_coord);\n"sv;
         out += "return texelFetch(texture_buffer_lut_rgba, lut_index_i + "
                "proctex_lut_offset) + "
                "lut_index_f * "
-               "texelFetch(texture_buffer_lut_rgba, lut_index_i + proctex_diff_lut_offset);\n";
+               "texelFetch(texture_buffer_lut_rgba, lut_index_i + proctex_diff_lut_offset);\n"sv;
         break;
     case ProcTexFilter::Nearest:
     case ProcTexFilter::NearestMipmapLinear:
     case ProcTexFilter::NearestMipmapNearest:
-        out += "lut_coord += float(lut_offset);\n";
+        out += "lut_coord += float(lut_offset);\n"sv;
         out += "return texelFetch(texture_buffer_lut_rgba, int(round(lut_coord)) + "
-               "proctex_lut_offset);\n";
+               "proctex_lut_offset);\n"sv;
         break;
     }
 
-    out += "}\n";
+    out += "}\n"sv;
 
-    out += "vec4 ProcTex() {\n";
+    out += "vec4 ProcTex() {\n"sv;
     if (config.proctex.coord < 3) {
         out += fmt::format("vec2 uv = abs(texcoord{});\n", config.proctex.coord.Value());
     } else {
         LOG_CRITICAL(Render, "Unexpected proctex.coord >= 3");
-        out += "vec2 uv = abs(texcoord0);\n";
+        out += "vec2 uv = abs(texcoord0);\n"sv;
     }
 
     // This LOD formula is the same as the LOD upper limit defined in OpenGL.
     // f(x, y) <= m_u + m_v + m_w
     // (See OpenGL 4.6 spec, 8.14.1 - Scale Factor and Level-of-Detail)
     // Note: this is different from the one normal 2D textures use.
-    out += "vec2 duv = max(abs(dFdx(uv)), abs(dFdy(uv)));\n";
+    out += "vec2 duv = max(abs(dFdx(uv)), abs(dFdy(uv)));\n"sv;
     // unlike normal texture, the bias is inside the log2
     out += fmt::format("float lod = log2(abs(float({}) * proctex_bias) * (duv.x + duv.y));\n",
                        config.proctex.lut_width);
-    out += "if (proctex_bias == 0.0) lod = 0.0;\n";
+    out += "if (proctex_bias == 0.0) lod = 0.0;\n"sv;
     out += fmt::format("lod = clamp(lod, {:#}, {:#});\n",
                        std::max(0.0f, static_cast<f32>(config.proctex.lod_min)),
                        std::min(7.0f, static_cast<f32>(config.proctex.lod_max)));
 
     // Get shift offset before noise generation
-    out += "float u_shift = ";
+    out += "float u_shift = "sv;
     AppendProcTexShiftOffset("uv.y", config.proctex.u_shift, config.proctex.u_clamp);
-    out += ";\n";
-    out += "float v_shift = ";
+    out += ";\n"sv;
+    out += "float v_shift = "sv;
     AppendProcTexShiftOffset("uv.x", config.proctex.v_shift, config.proctex.v_clamp);
-    out += ";\n";
+    out += ";\n"sv;
 
     // Generate noise
     if (config.proctex.noise_enable) {
         out += "uv += proctex_noise_a * ProcTexNoiseCoef(uv);\n"
-               "uv = abs(uv);\n";
+               "uv = abs(uv);\n"sv;
     }
 
     // Shift
     out += "float u = uv.x + u_shift;\n"
-           "float v = uv.y + v_shift;\n";
+           "float v = uv.y + v_shift;\n"sv;
 
     // Clamp
     AppendProcTexClamp("u", config.proctex.u_clamp);
     AppendProcTexClamp("v", config.proctex.v_clamp);
 
     // Combine and map
-    out += "float lut_coord = ";
+    out += "float lut_coord = "sv;
     AppendProcTexCombineAndMap(config.proctex.color_combiner, "proctex_color_map_offset");
-    out += ";\n";
+    out += ";\n"sv;
 
     switch (config.proctex.lut_filter) {
     case ProcTexFilter::Linear:
     case ProcTexFilter::Nearest:
-        out += "vec4 final_color = SampleProcTexColor(lut_coord, 0);\n";
+        out += "vec4 final_color = SampleProcTexColor(lut_coord, 0);\n"sv;
         break;
     case ProcTexFilter::NearestMipmapNearest:
     case ProcTexFilter::LinearMipmapNearest:
-        out += "vec4 final_color = SampleProcTexColor(lut_coord, int(round(lod)));\n";
+        out += "vec4 final_color = SampleProcTexColor(lut_coord, int(round(lod)));\n"sv;
         break;
     case ProcTexFilter::NearestMipmapLinear:
     case ProcTexFilter::LinearMipmapLinear:
         out += "int lod_i = int(lod);\n"
                "float lod_f = fract(lod);\n"
                "vec4 final_color = mix(SampleProcTexColor(lut_coord, lod_i), "
-               "SampleProcTexColor(lut_coord, lod_i + 1), lod_f);\n";
+               "SampleProcTexColor(lut_coord, lod_i + 1), lod_f);\n"sv;
         break;
     }
 
     if (config.proctex.separate_alpha) {
         // Note: in separate alpha mode, the alpha channel skips the color LUT look up stage. It
         // uses the output of CombineAndMap directly instead.
-        out += "float final_alpha = ";
+        out += "float final_alpha = "sv;
         AppendProcTexCombineAndMap(config.proctex.alpha_combiner, "proctex_alpha_map_offset");
-        out += ";\n";
-        out += "return vec4(final_color.xyz, final_alpha);\n}\n";
+        out += ";\n"sv;
+        out += "return vec4(final_color.xyz, final_alpha);\n}\n"sv;
     } else {
-        out += "return final_color;\n}\n";
+        out += "return final_color;\n}\n"sv;
     }
 }
 
 void FragmentModule::DefineExtensions() {
     if (profile.has_separable_shaders) {
-        out += "#extension GL_ARB_separate_shader_objects : enable\n";
+        out += "#extension GL_ARB_separate_shader_objects : enable\n"sv;
     }
     if (config.framebuffer.shadow_rendering) {
         use_fragment_shader_interlock = true;
         if (profile.has_fragment_shader_interlock) {
-            out += "#extension GL_ARB_fragment_shader_interlock : enable\n";
-            out += "#define beginInvocationInterlock beginInvocationInterlockARB\n";
-            out += "#define endInvocationInterlock endInvocationInterlockARB\n";
+            out += "#extension GL_ARB_fragment_shader_interlock : enable\n"sv;
+            out += "#define beginInvocationInterlock beginInvocationInterlockARB\n"sv;
+            out += "#define endInvocationInterlock endInvocationInterlockARB\n"sv;
         } else if (profile.has_gl_nv_fragment_shader_interlock) {
-            out += "#extension GL_NV_fragment_shader_interlock : enable\n";
-            out += "#define beginInvocationInterlock beginInvocationInterlockNV\n";
-            out += "#define endInvocationInterlock endInvocationInterlockNV\n";
+            out += "#extension GL_NV_fragment_shader_interlock : enable\n"sv;
+            out += "#define beginInvocationInterlock beginInvocationInterlockNV\n"sv;
+            out += "#define endInvocationInterlock endInvocationInterlockNV\n"sv;
         } else if (profile.has_gl_intel_fragment_shader_ordering) {
             // NOTE: Intel does not have an end function for this.
-            out += "#extension GL_INTEL_fragment_shader_ordering : enable\n";
-            out += "#define beginInvocationInterlock beginFragmentShaderOrderingINTEL\n";
-            out += "#define endInvocationInterlock()\n";
+            out += "#extension GL_INTEL_fragment_shader_ordering : enable\n"sv;
+            out += "#define beginInvocationInterlock beginFragmentShaderOrderingINTEL\n"sv;
+            out += "#define endInvocationInterlock()\n"sv;
         } else {
             use_fragment_shader_interlock = false;
         }
@@ -1271,13 +1280,13 @@ void FragmentModule::DefineExtensions() {
     if (config.lighting.enable) {
         use_fragment_shader_barycentric = true;
         if (profile.has_fragment_shader_barycentric) {
-            out += "#extension GL_EXT_fragment_shader_barycentric : enable\n";
-            out += "#define pervertex pervertexEXT\n";
-            out += "#define gl_BaryCoord gl_BaryCoordEXT\n";
+            out += "#extension GL_EXT_fragment_shader_barycentric : enable\n"sv;
+            out += "#define pervertex pervertexEXT\n"sv;
+            out += "#define gl_BaryCoord gl_BaryCoordEXT\n"sv;
         } else if (profile.has_gl_nv_fragment_shader_barycentric) {
-            out += "#extension GL_NV_fragment_shader_barycentric : enable\n";
-            out += "#define pervertex pervertexNV\n";
-            out += "#define gl_BaryCoord gl_BaryCoordNV\n";
+            out += "#extension GL_NV_fragment_shader_barycentric : enable\n"sv;
+            out += "#define pervertex pervertexNV\n"sv;
+            out += "#define gl_BaryCoord gl_BaryCoordNV\n"sv;
         } else {
             use_fragment_shader_barycentric = false;
         }
@@ -1285,13 +1294,13 @@ void FragmentModule::DefineExtensions() {
     if (config.framebuffer.requested_rgb_blend.RequiresMinMaxEmulation() ||
         config.framebuffer.requested_alpha_blend.RequiresMinMaxEmulation()) [[unlikely]] {
         if (profile.has_gl_ext_framebuffer_fetch) {
-            out += "#extension GL_EXT_shader_framebuffer_fetch : enable\n";
-            out += "#define destFactor color\n";
+            out += "#extension GL_EXT_shader_framebuffer_fetch : enable\n"sv;
+            out += "#define destFactor color\n"sv;
         } else if (profile.has_gl_arm_framebuffer_fetch) {
-            out += "#extension GL_ARM_shader_framebuffer_fetch : enable\n";
-            out += "#define destFactor gl_LastFragColorARM\n";
+            out += "#extension GL_ARM_shader_framebuffer_fetch : enable\n"sv;
+            out += "#define destFactor gl_LastFragColorARM\n"sv;
         } else {
-            out += "#define destFactor texelFetch(tex_color, ivec2(gl_FragCoord.xy), 0)\n";
+            out += "#define destFactor texelFetch(tex_color, ivec2(gl_FragCoord.xy), 0)\n"sv;
             use_blend_fallback = true;
         }
     }
@@ -1310,83 +1319,84 @@ void FragmentModule::DefineInterface() {
     };
 
     // Input attributes
-    define_input("vec4 primary_color", Semantic::Color);
-    define_input("vec2 texcoord0", Semantic::Texcoord0);
-    define_input("vec2 texcoord1", Semantic::Texcoord1);
-    define_input("vec2 texcoord2", Semantic::Texcoord2);
-    define_input("float texcoord0_w", Semantic::Texcoord0_W);
+    define_input("vec4 primary_color"sv, Semantic::Color);
+    define_input("vec2 texcoord0"sv, Semantic::Texcoord0);
+    define_input("vec2 texcoord1"sv, Semantic::Texcoord1);
+    define_input("vec2 texcoord2"sv, Semantic::Texcoord2);
+    define_input("float texcoord0_w"sv, Semantic::Texcoord0_W);
     if (use_fragment_shader_barycentric) {
-        define_input("pervertex vec4 normquats[]", Semantic::Normquat);
+        define_input("pervertex vec4 normquats[]"sv, Semantic::Normquat);
     } else {
-        define_input("vec4 normquat", Semantic::Normquat);
+        define_input("vec4 normquat"sv, Semantic::Normquat);
     }
-    define_input("vec3 view", Semantic::View);
+    define_input("vec3 view"sv, Semantic::View);
 
     // Output attributes
-    out += "layout (location = 0) out vec4 color;\n\n";
+    out += "layout (location = 0) out vec4 color;\n\n"sv;
 }
 
 void FragmentModule::DefineBindingsVK() {
     // Uniform and texture buffers
     out += FSUniformBlockDef;
-    out += "layout(set = 0, binding = 3) uniform samplerBuffer texture_buffer_lut_lf;\n";
-    out += "layout(set = 0, binding = 4) uniform samplerBuffer texture_buffer_lut_rg;\n";
-    out += "layout(set = 0, binding = 5) uniform samplerBuffer texture_buffer_lut_rgba;\n\n";
+    out += "layout(set = 0, binding = 3) uniform samplerBuffer texture_buffer_lut_lf;\n"sv;
+    out += "layout(set = 0, binding = 4) uniform samplerBuffer texture_buffer_lut_rg;\n"sv;
+    out += "layout(set = 0, binding = 5) uniform samplerBuffer texture_buffer_lut_rgba;\n\n"sv;
 
     // Texture samplers
     const auto texture_type = config.texture.texture0_type.Value();
-    const auto sampler_tex0 = [&] {
+    const std::string_view sampler_tex0 = [&] {
         switch (texture_type) {
         case TextureType::Shadow2D:
         case TextureType::ShadowCube:
-            return "usampler2D";
+            return "usampler2D"sv;
         case TextureType::TextureCube:
-            return "samplerCube";
+            return "samplerCube"sv;
         default:
-            return "sampler2D";
+            return "sampler2D"sv;
         }
     }();
     for (u32 i = 0; i < 3; i++) {
-        const auto sampler = i == 0 ? sampler_tex0 : "sampler2D";
-        const auto num_descriptors = i == 0 && texture_type == TextureType::ShadowCube ? "[6]" : "";
+        const std::string_view sampler = i == 0 ? sampler_tex0 : "sampler2D"sv;
+        const auto num_descriptors =
+            i == 0 && texture_type == TextureType::ShadowCube ? "[6]"sv : ""sv;
         out += fmt::format("layout(set = 1, binding = {0}) uniform {1} tex{0}{2};\n", i, sampler,
                            num_descriptors);
     }
 
     if (use_blend_fallback) {
-        out += "layout(set = 1, binding = 3) uniform sampler2D tex_color;\n";
+        out += "layout(set = 1, binding = 3) uniform sampler2D tex_color;\n"sv;
     }
 
     // Utility textures
     if (config.framebuffer.shadow_rendering) {
-        out += "layout(set = 2, binding = 0, r32ui) uniform uimage2D shadow_buffer;\n\n";
+        out += "layout(set = 2, binding = 0, r32ui) uniform uimage2D shadow_buffer;\n\n"sv;
     }
     if (user.use_custom_normal) {
-        out += "layout(set = 2, binding = 1) uniform sampler2D tex_normal;\n";
+        out += "layout(set = 2, binding = 1) uniform sampler2D tex_normal;\n"sv;
     }
 }
 
 void FragmentModule::DefineBindingsGL() {
     // Uniform and texture buffers
     out += FSUniformBlockDef;
-    out += "layout(binding = 3) uniform samplerBuffer texture_buffer_lut_lf;\n";
-    out += "layout(binding = 4) uniform samplerBuffer texture_buffer_lut_rg;\n";
-    out += "layout(binding = 5) uniform samplerBuffer texture_buffer_lut_rgba;\n\n";
+    out += "layout(binding = 3) uniform samplerBuffer texture_buffer_lut_lf;\n"sv;
+    out += "layout(binding = 4) uniform samplerBuffer texture_buffer_lut_rg;\n"sv;
+    out += "layout(binding = 5) uniform samplerBuffer texture_buffer_lut_rgba;\n\n"sv;
 
     // Texture samplers
     const auto texture_type = config.texture.texture0_type.Value();
     for (u32 i = 0; i < 3; i++) {
         const auto sampler =
-            i == 0 && texture_type == TextureType::TextureCube ? "samplerCube" : "sampler2D";
+            i == 0 && texture_type == TextureType::TextureCube ? "samplerCube" : "sampler2D"sv;
         out += fmt::format("layout(binding = {0}) uniform {1} tex{0};\n", i, sampler);
     }
 
     // Utility textures
     if (user.use_custom_normal) {
-        out += "layout(binding = 6) uniform sampler2D tex_normal;\n";
+        out += "layout(binding = 6) uniform sampler2D tex_normal;\n"sv;
     }
     if (use_blend_fallback) {
-        out += "layout(binding = 7) uniform sampler2D tex_color;\n";
+        out += "layout(binding = 7) uniform sampler2D tex_color;\n"sv;
     }
 
     // Shadow textures
@@ -1399,7 +1409,7 @@ void FragmentModule::DefineBindingsGL() {
         }
     }
     if (config.framebuffer.shadow_rendering) {
-        out += "layout(binding = 6, r32ui) uniform uimage2D shadow_buffer;\n\n";
+        out += "layout(binding = 6, r32ui) uniform uimage2D shadow_buffer;\n\n"sv;
     }
 }
 
@@ -1433,7 +1443,7 @@ float getLod(vec2 coord) {
 uvec2 DecodeShadow(uint pixel) {
     return uvec2(pixel >> 8, pixel & 0xFFu);
 }
-)";
+)"sv;
 }
 
 void FragmentModule::DefineLightingHelpers() {
@@ -1459,14 +1469,14 @@ float LookupLightingLUTSigned(int lut_index, float pos) {
     if (index < 0) index += 256;
     return LookupLightingLUT(lut_index, index, delta);
 }
-)";
+)"sv;
 
     if (use_fragment_shader_barycentric) {
         out += R"(
 bool AreQuaternionsOpposite(vec4 qa, vec4 qb) {
     return (dot(qa, qb) < 0.0);
 }
-)";
+)"sv;
     }
 }
 
@@ -1489,7 +1499,7 @@ uint UpdateShadow(uint pixel, uint d, uint s) {
     }
     return EncodeShadow(ref);
 }
-)";
+)"sv;
     }
 
     if (config.texture.texture0_type == TexturingRegs::TextureConfig::Shadow2D ||
@@ -1504,7 +1514,7 @@ float mix2(vec4 s, vec2 a) {
     vec2 t = mix(s.xy, s.zw, a.yy);
     return mix(t.x, t.y, a.x);
 }
-)";
+)"sv;
 
         if (config.texture.texture0_type == TexturingRegs::TextureConfig::Shadow2D) {
             if (profile.is_vulkan) {
@@ -1516,9 +1526,9 @@ float SampleShadow2D(ivec2 uv, uint z) {
 }
 
 vec4 shadowTexture(vec2 uv, float w) {
-)";
+)"sv;
                 if (!config.texture.shadow_texture_orthographic) {
-                    out += "uv /= w;";
+                    out += "uv /= w;"sv;
                 }
                 out += R"(
     uint z = uint(max(0, int(min(abs(w), 1.0) * float(0xFFFFFF)) - shadow_texture_bias));
@@ -1533,7 +1543,7 @@ vec4 shadowTexture(vec2 uv, float w) {
         SampleShadow2D(i + ivec2(1, 1), z));
     return vec4(mix2(s, f));
 }
-)";
+)"sv;
 
             } else {
                 out += R"(
@@ -1544,9 +1554,9 @@ float SampleShadow2D(ivec2 uv, uint z) {
 }
 
 vec4 shadowTexture(vec2 uv, float w) {
-)";
+)"sv;
                 if (!config.texture.shadow_texture_orthographic) {
-                    out += "uv /= w;";
+                    out += "uv /= w;"sv;
                 }
                 out += R"(
     uint z = uint(max(0, int(min(abs(w), 1.0) * float(0xFFFFFF)) - shadow_texture_bias));
@@ -1561,7 +1571,7 @@ vec4 shadowTexture(vec2 uv, float w) {
         SampleShadow2D(i + ivec2(1, 1), z));
     return vec4(mix2(s, f));
 }
-)";
+)"sv;
             }
         } else if (config.texture.texture0_type == TexturingRegs::TextureConfig::ShadowCube) {
             if (profile.is_vulkan) {
@@ -1628,7 +1638,7 @@ vec4 shadowTextureCube(vec2 uv, float w) {
         CompareShadow(pixels.w, z));
     return vec4(mix2(s, f));
 }
-    )";
+    )"sv;
             } else {
                 out += R"(
 vec4 shadowTextureCube(vec2 uv, float w) {
@@ -1711,7 +1721,7 @@ vec4 shadowTextureCube(vec2 uv, float w) {
         CompareShadow(pixels.w, z));
     return vec4(mix2(s, f));
 }
-    )";
+    )"sv;
             }
         }
     }
@@ -1721,7 +1731,7 @@ void FragmentModule::DefineTexUnitSampler(u32 texture_unit) {
     out += fmt::format("vec4 sampleTexUnit{}() {{\n", texture_unit);
     if (texture_unit == 0 &&
         config.texture.texture0_type == TexturingRegs::TextureConfig::Disabled) {
-        out += "return vec4(0.0);\n}";
+        out += "return vec4(0.0);\n}"sv;
         return;
     }
 
@@ -1751,47 +1761,47 @@ void FragmentModule::DefineTexUnitSampler(u32 texture_unit) {
         switch (config.texture.texture0_type) {
         case TexturingRegs::TextureConfig::Texture2D:
             out += "return textureLod(tex0, texcoord0, getLod(texcoord0 * "
-                   "vec2(textureSize(tex0, 0))) + tex_lod_bias[0]);";
+                   "vec2(textureSize(tex0, 0))) + tex_lod_bias[0]);"sv;
             break;
         case TexturingRegs::TextureConfig::Projection2D:
             // TODO (wwylele): find the exact LOD formula for projection texture
-            out += "return textureProj(tex0, vec3(texcoord0, texcoord0_w));";
+            out += "return textureProj(tex0, vec3(texcoord0, texcoord0_w));"sv;
             break;
         case TexturingRegs::TextureConfig::TextureCube:
-            out += "return texture(tex0, vec3(texcoord0, texcoord0_w));";
+            out += "return texture(tex0, vec3(texcoord0, texcoord0_w));"sv;
             break;
         case TexturingRegs::TextureConfig::Shadow2D:
-            out += "return shadowTexture(texcoord0, texcoord0_w);";
+            out += "return shadowTexture(texcoord0, texcoord0_w);"sv;
             break;
         case TexturingRegs::TextureConfig::ShadowCube:
-            out += "return shadowTextureCube(texcoord0, texcoord0_w);";
+            out += "return shadowTextureCube(texcoord0, texcoord0_w);"sv;
             break;
         default:
             LOG_CRITICAL(HW_GPU, "Unhandled texture type {:x}",
                          config.texture.texture0_type.Value());
             UNIMPLEMENTED();
-            out += "return texture(tex0, texcoord0);";
+            out += "return texture(tex0, texcoord0);"sv;
             break;
         }
         break;
     case 1:
         out += "return textureLod(tex1, texcoord1, getLod(texcoord1 * vec2(textureSize(tex1, "
-               "0))) + tex_lod_bias[1]);";
+               "0))) + tex_lod_bias[1]);"sv;
         break;
     case 2:
         if (config.texture.texture2_use_coord1) {
             out += "return textureLod(tex2, texcoord1, getLod(texcoord1 * "
-                   "vec2(textureSize(tex2, 0))) + tex_lod_bias[2]);";
+                   "vec2(textureSize(tex2, 0))) + tex_lod_bias[2]);"sv;
         } else {
             out += "return textureLod(tex2, texcoord2, getLod(texcoord2 * "
-                   "vec2(textureSize(tex2, 0))) + tex_lod_bias[2]);";
+                   "vec2(textureSize(tex2, 0))) + tex_lod_bias[2]);"sv;
         }
         break;
     case 3:
         if (config.proctex.enable) {
-            out += "return ProcTex();";
+            out += "return ProcTex();"sv;
         } else {
-            out += "return vec4(0.0);";
+            out += "return vec4(0.0);"sv;
         }
         break;
     default:
@@ -1799,7 +1809,7 @@ void FragmentModule::DefineTexUnitSampler(u32 texture_unit) {
         break;
     }
 
-    out += "\n}\n";
+    out += "\n}\n"sv;
 }
 
 std::string GenerateFragmentShader(const FSConfig& config, const UserConfig& user,
