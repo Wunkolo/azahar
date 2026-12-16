@@ -451,6 +451,23 @@
         <item>18</item>
     </integer-array>
 
+    <string-array name="antialiasingNames">
+        <item>@string/antialiasing_none</item>
+        <item>@string/antialiasing_2x</item>
+        <item>@string/antialiasing_4x</item>
+        <!-- Support for MSAAx8 and x16 must be detected at runtime -->
+        <!-- <item>@string/antialiasing_8x</item> -->
+        <!-- <item>@string/antialiasing_16x</item> -->
+    </string-array>
+    <integer-array name="antialiasingValues">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <!-- Support for MSAAx8 and x16 must be detected at runtime -->
+        <!-- <item>3</item> -->
+        <!-- <item>4</item> -->
+    </integer-array>
+
     <string-array name="countries">
         <item></item>
         <item>@string/japan</item>

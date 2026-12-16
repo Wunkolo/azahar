@@ -336,6 +336,13 @@
     <string name="internal_resolution_setting_16x">16x Native (6400x3840)</string>
     <string name="internal_resolution_setting_17x">17x Native (6800x4080)</string>
     <string name="internal_resolution_setting_18x">18x Native (7200x4320)</string>
+    <string name="antialiasing">Anti-Aliasing</string>
+    <string name="antialiasing_description">Specifies what Anti-Aliasing implementation to use to improve edge quality. Can be quite performance-intensive and may introduce visual artifacts in certain applications.</string>
+    <string name="antialiasing_none">None</string>
+    <string name="antialiasing_2x">MSAAx2</string>
+    <string name="antialiasing_4x">MSAAx4</string>
+    <string name="antialiasing_8x">MSAAx8</string>
+    <string name="antialiasing_16x">MSAAx16</string>
     <string name="performance_warning">Turning off this setting will significantly reduce emulation performance! For the best experience, it is recommended that you leave this setting enabled.</string>
     <string name="debug_warning">Warning: Modifying these settings will slow emulation</string>
     <string name="stereoscopy">Stereoscopy</string>
