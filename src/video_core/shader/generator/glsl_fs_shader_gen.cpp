@@ -587,7 +587,7 @@ void FragmentModule::WriteLighting() {
     if (lighting.enable_shadow) {
         std::string shadow_texture =
             fmt::format("sampleTexUnit{}()", lighting.shadow_selector.Value());
-        if (lighting.shadow_invert) {
+        if (lighting.enable_shadow_invert) {
             out += fmt::format("medp vec4 shadow = vec4(1.0) - {};\n", shadow_texture);
         } else {
             out += fmt::format("medp vec4 shadow = {};\n", shadow_texture);
@@ -806,9 +806,10 @@ void FragmentModule::WriteLighting() {
             }
         }
 
-        const bool shadow_primary_enable = lighting.shadow_primary && light_config.shadow_enable;
+        const bool shadow_primary_enable =
+            lighting.enable_shadow_primary && light_config.shadow_enable;
         const bool shadow_secondary_enable =
-            lighting.shadow_secondary && light_config.shadow_enable;
+            lighting.enable_shadow_secondary && light_config.shadow_enable;
         const auto shadow_primary = shadow_primary_enable ? " * shadow.rgb" : "";
         const auto shadow_secondary = shadow_secondary_enable ? " * shadow.rgb" : "";
 
@@ -823,7 +824,7 @@ void FragmentModule::WriteLighting() {
     }
 
     // Apply shadow attenuation to alpha components if enabled
-    if (lighting.shadow_alpha) {
+    if (lighting.enable_shadow_alpha) {
         if (lighting.enable_primary_alpha) {
             out += "diffuse_sum.a *= shadow.a;\n";
         }

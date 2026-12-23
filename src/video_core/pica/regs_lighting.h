@@ -183,13 +183,13 @@ struct LightingRegs {
         BitField<2, 1, u32> enable_primary_alpha;
         BitField<3, 1, u32> enable_secondary_alpha;
         BitField<4, 4, LightingConfig> config;
-        BitField<16, 1, u32> shadow_primary;
-        BitField<17, 1, u32> shadow_secondary;
-        BitField<18, 1, u32> shadow_invert;
-        BitField<19, 1, u32> shadow_alpha;
-        BitField<22, 2, u32> bump_selector; // 0: Texture 0, 1: Texture 1, 2: Texture 2
-        BitField<24, 2, u32> shadow_selector;
-        BitField<27, 1, u32> clamp_highlights;
+        BitField<16, 1, u32> enable_shadow_primary;
+        BitField<17, 1, u32> enable_shadow_secondary;
+        BitField<18, 1, u32> enable_shadow_invert;
+        BitField<19, 1, u32> enable_shadow_alpha;
+        BitField<22, 2, u32> bump_selector;   // 0: Texture 0, 1: Texture 1, 2: Texture 2
+        BitField<24, 2, u32> shadow_selector; // 0: Texture 0, 1: Texture 1, 2: Texture 2
+        BitField<27, 1, u32> enable_clamp_highlights;
         BitField<28, 2, LightingBumpMode> bump_mode;
         BitField<30, 1, u32> disable_bump_renorm;
     } config0;

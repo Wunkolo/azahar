@@ -327,7 +327,7 @@ void FragmentModule::WriteLighting() {
     Id shadow{ConstF16(1.f, 1.f, 1.f, 1.f)};
     if (lighting.enable_shadow) {
         shadow = OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[lighting.shadow_selector]);
-        if (lighting.shadow_invert) {
+        if (lighting.enable_shadow_invert) {
             shadow = OpFSub(f16vec_ids.Get(4), ConstF16(1.f, 1.f, 1.f, 1.f), shadow);
         }
     }
@@ -625,9 +625,10 @@ void FragmentModule::WriteLighting() {
             }
         }
 
-        const bool shadow_primary_enable = lighting.shadow_primary && light_config.shadow_enable;
+        const bool shadow_primary_enable =
+            lighting.enable_shadow_primary && light_config.shadow_enable;
         const bool shadow_secondary_enable =
-            lighting.shadow_secondary && light_config.shadow_enable;
+            lighting.enable_shadow_secondary && light_config.shadow_enable;
         const Id shadow_rgb{OpVectorShuffle(f16vec_ids.Get(3), shadow, shadow, 0, 1, 2)};
 
         const Id light_diffuse{GetLightMember(2)};
@@ -661,7 +662,7 @@ void FragmentModule::WriteLighting() {
     }
 
     // Apply shadow attenuation to alpha components if enabled
-    if (lighting.shadow_alpha) {
+    if (lighting.enable_shadow_alpha) {
         const Id shadow_a{OpCompositeExtract(f16_id, shadow, 3)};
         const Id shadow_a_vec{
             OpCompositeConstruct(f16vec_ids.Get(4), ConstF16(1.f, 1.f, 1.f), shadow_a)};

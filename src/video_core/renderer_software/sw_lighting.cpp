@@ -31,7 +31,7 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
     Common::Vec4f shadow;
     if (lighting.config0.enable_shadow) {
         shadow = texture_color[lighting.config0.shadow_selector].Cast<float>() / 255.0f;
-        if (lighting.config0.shadow_invert) {
+        if (lighting.config0.enable_shadow_invert) {
             shadow = Common::MakeVec(1.0f, 1.0f, 1.0f, 1.0f) - shadow;
         }
     } else {
@@ -270,7 +270,7 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
         }
 
         f32 clamp_highlights = 1.0f;
-        if (lighting.config0.clamp_highlights) {
+        if (lighting.config0.enable_clamp_highlights) {
             clamp_highlights = dot_product == 0.0f ? 0.0f : 1.0f;
         }
 
@@ -286,9 +286,9 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
         }
 
         const bool shadow_primary_enable =
-            lighting.config0.shadow_primary && !lighting.IsShadowDisabled(num);
+            lighting.config0.enable_shadow_primary && !lighting.IsShadowDisabled(num);
         const bool shadow_secondary_enable =
-            lighting.config0.shadow_secondary && !lighting.IsShadowDisabled(num);
+            lighting.config0.enable_shadow_secondary && !lighting.IsShadowDisabled(num);
         const auto shadow_primary =
             shadow_primary_enable ? shadow.xyz() : Common::MakeVec(1.f, 1.f, 1.f);
         const auto shadow_secondary =
@@ -304,7 +304,7 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
         specular_sum += Common::MakeVec(specular, 0.0f);
     }
 
-    if (lighting.config0.shadow_alpha) {
+    if (lighting.config0.enable_shadow_alpha) {
         // Alpha shadow also uses the Fresnel selecotr to determine which alpha to apply
         // Enabled for diffuse lighting alpha component
         if (lighting.config0.enable_primary_alpha) {

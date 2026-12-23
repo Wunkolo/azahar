@@ -433,14 +433,14 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
     bump_mode.Assign(regs.config0.bump_mode);
     bump_selector.Assign(regs.config0.bump_selector);
     bump_renorm.Assign(regs.config0.disable_bump_renorm == 0);
-    clamp_highlights.Assign(regs.config0.clamp_highlights != 0);
+    clamp_highlights.Assign(regs.config0.enable_clamp_highlights != 0);
 
     enable_shadow.Assign(regs.config0.enable_shadow != 0);
     if (enable_shadow) {
-        shadow_primary.Assign(regs.config0.shadow_primary != 0);
-        shadow_secondary.Assign(regs.config0.shadow_secondary != 0);
-        shadow_invert.Assign(regs.config0.shadow_invert != 0);
-        shadow_alpha.Assign(regs.config0.shadow_alpha != 0);
+        enable_shadow_primary.Assign(regs.config0.enable_shadow_primary != 0);
+        enable_shadow_secondary.Assign(regs.config0.enable_shadow_secondary != 0);
+        enable_shadow_invert.Assign(regs.config0.enable_shadow_invert != 0);
+        enable_shadow_alpha.Assign(regs.config0.enable_shadow_alpha != 0);
         shadow_selector.Assign(regs.config0.shadow_selector);
     }
 
@@ -512,6 +512,17 @@ void LightConfig::Normalize() {
         lut_sp.enable.Assign(1);
     }
 
+    // The fresnel LUT only feeds the alpha outputs
+    if (!enable_primary_alpha && !enable_secondary_alpha) {
+        lut_fr = {};
+    }
+
+    // The alpha outputs are only written from the fresnel LUT or the shadow
+    if (!lut_fr.enable && !enable_shadow_alpha) {
+        enable_primary_alpha.Assign(0);
+        enable_secondary_alpha.Assign(0);
+    }
+
     // If all lights have shadowing disabled, then this should be considered as shadowing disabled
     // globally
     const auto is_any_light_shadowing = [this]() -> bool {
@@ -523,12 +534,12 @@ void LightConfig::Normalize() {
         return false;
     };
 
-    // Shadow alpha-compositing is only enabled if primary/secondary alpha-component is enabled
+    // Shadow-alpha has nothing to do unless primary/secondary-alpha is enabled
     const bool is_shadowing_alpha_composited =
-        shadow_alpha && (enable_primary_alpha || enable_secondary_alpha);
+        enable_shadow_alpha && (enable_primary_alpha || enable_secondary_alpha);
     // Lighting is only actually masked by shadows if primary/secondary is enabled
     const bool is_shadowing_composited =
-        shadow_primary || shadow_secondary || is_shadowing_alpha_composited;
+        enable_shadow_primary || enable_shadow_secondary || is_shadowing_alpha_composited;
 
     if (!enable_shadow || !is_shadowing_composited || !is_any_light_shadowing()) {
         // Disable shadows globally
@@ -538,22 +549,11 @@ void LightConfig::Normalize() {
             light.shadow_enable.Assign(0);
         }
         // Disable all shadow compositing/selection configurations
-        shadow_primary.Assign(0);
-        shadow_secondary.Assign(0);
-        shadow_invert.Assign(0);
-        shadow_alpha.Assign(0);
+        enable_shadow_primary.Assign(0);
+        enable_shadow_secondary.Assign(0);
+        enable_shadow_invert.Assign(0);
+        enable_shadow_alpha.Assign(0);
         shadow_selector.Assign(0);
-    }
-
-    // The fresnel LUT only feeds the alpha outputs
-    if (!enable_primary_alpha && !enable_secondary_alpha) {
-        lut_fr = {};
-    }
-
-    // The alpha outputs are only written from the fresnel LUT or the shadow
-    if (!lut_fr.enable && !shadow_alpha) {
-        enable_primary_alpha.Assign(0);
-        enable_secondary_alpha.Assign(0);
     }
 }
 
